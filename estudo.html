@@ -12,16 +12,60 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="author" content="Franklin Miguel">
 </head><body>
-<div class="abas-site" role="navigation" aria-label="Site"><div class="abas-in"><a class="abas-logo" href="index.html"><img src="img/fkm-logo.png" alt="FKM Energy Strategy" width="158" height="54"></a><a href="index.html">Início</a><a href="subsidios.html" aria-current="page">Subsídios da CDE</a><a href="concentracao.html">Concentração do varejo</a><a href="abertura.html">Abertura do Mercado</a><a href="copel.html">Copel</a><a href="caducidade-enelsp.html">Caducidade ENEL São Paulo</a></div></div>
-<style>.abas-site{background:#fff;border-bottom:1px solid #e3e6ec;font:600 14.5px/1.3 "IBM Plex Sans","Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
-.abas-site .abas-in{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 24px;padding:10px max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px))}
+<div class="abas-site" role="navigation" aria-label="Site"><div class="abas-in"><a class="abas-logo" href="index.html" title="Início"><img src="img/fkm-logo.png" alt="FKM Energy Strategy, página inicial" width="158" height="54"></a><button type="button" class="abas-mob" aria-expanded="false" aria-controls="abasLista"><span aria-hidden="true"></span>Menu</button><ul class="abas-lista" id="abasLista"><li><a href="index.html#quem-somos">Quem somos</a></li><li class="tem-sub"><a href="index.html#estudos" aria-current="page">Estudos Estratégicos</a><ul class="abas-menu"><li><a href="subsidios.html" aria-current="page">CDE</a></li><li><a href="concentracao.html">Concentração de Mercado</a></li><li><a href="abertura.html">Abertura do Mercado</a></li><li class="abas-grupo"><span>Conheça a sua Distribuidora</span><ul><li><a href="copel.html">Copel</a></li><li><a href="caducidade-enelsp.html">Enel São Paulo</a></li><li><a href="index.html?assunto=Quero%20conhecer%20a%20minha%20distribuidora#contato">Quero conhecer a minha distribuidora</a></li></ul></li></ul></li><li><a href="ace/index.html">Jogos Interativos - ACE</a></li><li class="tem-sub"><a href="mercado-livre.html">Mercado Livre</a><ul class="abas-menu"><li><a href="mercado-livre.html#portfolio">Estratégia de Portfólio de Contratos</a></li><li><a href="mercado-livre.html#contratos">Modelos de Contratos</a></li><li><a href="mercado-livre.html#politicas">Modelos de Políticas</a></li><li><a href="mercado-livre.html#simulacoes">Simulações</a></li></ul></li><li class="tem-sub"><a href="regulacao.html">Regulação</a><ul class="abas-menu"><li><a href="regulacao.html#reunioes">Apresentações em Reuniões: ANEEL, ONS, CCEE e MME</a></li><li><a href="regulacao.html#recursos">Recursos: ANEEL, ONS, CCEE e MME</a></li><li><a href="regulacao.html#audiencias">Estudos e Contribuições em Audiências Públicas</a></li><li><a href="regulacao.html#processos">Acompanhamento de Processos</a></li><li><a href="regulacao.html#leiloes">Modelagem de Leilões Regulados</a></li><li><a href="regulacao.html#ma">M&amp;A e Due Diligence</a></li></ul></li><li class="tem-sub"><a href="treinamento.html">Treinamento</a><ul class="abas-menu"><li><a href="treinamento.html#mercado-de-energia">Mercado de Energia</a></li><li><a href="treinamento.html#comercializacao">Comercialização</a></li><li><a href="treinamento.html#simulacoes">Simulações</a></li><li><a href="treinamento.html#jogos">Jogos</a></li><li><a href="treinamento.html#planejamento">Planejamento Estratégico e Orçamentário</a></li></ul></li></ul></div></div>
+<style>.abas-site{position:relative;z-index:900;background:#fff;border-bottom:1px solid #e3e6ec;font:600 14.5px/1.3 "IBM Plex Sans","Segoe UI",Roboto,Arial,sans-serif;color-scheme:light;text-align:left}
+.abas-site *{box-sizing:border-box}
+.abas-site .abas-in{max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 22px;padding:10px max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px))}
 .abas-site a.abas-logo{margin-right:auto;padding:0 0 9px;border:0;display:block;line-height:0}
 .abas-site a.abas-logo img{display:block;width:158px;height:54px;max-width:none}
-.abas-site a{color:#566074;text-decoration:none;padding:6px 2px 11px;border-bottom:3px solid transparent;background:none;white-space:nowrap}
+.abas-site ul{list-style:none;margin:0;padding:0}
+.abas-site .abas-lista{display:flex;flex-wrap:wrap;gap:0 22px;align-items:flex-end}
+.abas-site .abas-lista>li{position:relative;margin:0;padding:0}
+.abas-site a{color:#566074;text-decoration:none;background:none;white-space:nowrap}
+.abas-site .abas-lista>li>a{display:block;padding:6px 2px 11px;border-bottom:3px solid transparent}
+.abas-site .abas-lista>li.tem-sub>a::after{content:"";display:inline-block;width:6px;height:6px;margin:0 2px 3px 8px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:.7}
 .abas-site a:hover,.abas-site a:focus-visible{color:#0e1b3c}
-.abas-site a[aria-current="page"]{color:#0e1b3c;border-bottom-color:#b8842a}
-@media (max-width:820px){.abas-site a.abas-logo{width:100%;padding-bottom:4px}.abas-site .abas-in{gap:0 18px}.abas-site a{font-size:13.5px}}
-@media print{.abas-site{display:none}}</style>
+.abas-site a:focus-visible,.abas-site button:focus-visible{outline:2px solid #b8842a;outline-offset:2px}
+.abas-site .abas-lista>li>a[aria-current]{color:#0e1b3c;border-bottom-color:#b8842a}
+.abas-site .abas-menu{position:absolute;top:100%;left:-14px;min-width:270px;background:#fff;border:1px solid #e3e6ec;border-top:3px solid #b8842a;border-radius:0 0 10px 10px;box-shadow:0 18px 36px -18px rgba(14,27,60,.45);padding:8px 0;opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .15s,transform .15s,visibility 0s .15s}
+.abas-site .abas-lista>li:last-child .abas-menu,.abas-site .abas-lista>li:nth-last-child(2) .abas-menu{left:auto;right:-14px}
+.abas-site li.tem-sub:hover>.abas-menu,.abas-site li.tem-sub:focus-within>.abas-menu,.abas-site li.tem-sub.aberto>.abas-menu{opacity:1;visibility:visible;transform:none;transition:opacity .15s,transform .15s}
+.abas-site .abas-menu a{display:block;padding:9px 18px;font-weight:500;font-size:14.5px;color:#0e1b3c;border-left:3px solid transparent}
+.abas-site .abas-menu a:hover,.abas-site .abas-menu a:focus-visible{background:#f3f4f7;border-left-color:#b8842a}
+.abas-site .abas-menu a[aria-current]{font-weight:700;border-left-color:#b8842a}
+.abas-site .abas-grupo{margin-top:6px;padding-top:8px;border-top:1px solid #e3e6ec}
+.abas-site .abas-grupo>span{display:block;padding:2px 18px 4px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:#b8842a;font-weight:700}
+.abas-site .abas-grupo a{padding-left:28px}
+.abas-site .abas-mob{display:none;align-items:center;gap:10px;margin:0 0 12px;padding:9px 14px;border:1.5px solid #0e1b3c;border-radius:6px;background:#fff;color:#0e1b3c;font:inherit;cursor:pointer}
+.abas-site .abas-mob span,.abas-site .abas-mob span::before,.abas-site .abas-mob span::after{display:block;width:18px;height:2px;background:currentColor;position:relative;transition:transform .2s,background .2s}
+.abas-site .abas-mob span::before,.abas-site .abas-mob span::after{content:"";position:absolute;left:0}
+.abas-site .abas-mob span::before{top:-6px}.abas-site .abas-mob span::after{top:6px}
+.abas-site .abas-mob[aria-expanded="true"] span{background:transparent}
+.abas-site .abas-mob[aria-expanded="true"] span::before{transform:translateY(6px) rotate(45deg)}
+.abas-site .abas-mob[aria-expanded="true"] span::after{transform:translateY(-6px) rotate(-45deg)}
+@media (max-width:1100px){.abas-site .abas-in{gap:0 16px}.abas-site .abas-lista{gap:0 16px}.abas-site{font-size:13.5px}}
+@media (max-width:940px){
+.abas-site .abas-in{align-items:center}
+.abas-site a.abas-logo{padding-bottom:10px}
+.abas-site .abas-mob{display:inline-flex}
+.abas-site .abas-lista{display:none;flex-basis:100%;flex-direction:column;align-items:stretch;gap:0;padding:4px 0 14px;border-top:1px solid #e3e6ec;max-height:calc(100vh - 90px);overflow-y:auto}
+.abas-site .abas-lista.aberta{display:flex}
+.abas-site .abas-lista>li>a{padding:12px 2px;border-bottom:1px solid #eef0f4;font-size:15.5px}
+.abas-site .abas-lista>li>a[aria-current]{border-bottom-color:#eef0f4;box-shadow:inset 3px 0 0 #b8842a;padding-left:12px}
+.abas-site .abas-lista>li.tem-sub>a::after{display:none}
+.abas-site .abas-menu,.abas-site .abas-lista>li:last-child .abas-menu,.abas-site .abas-lista>li:nth-last-child(2) .abas-menu{position:static;opacity:1;visibility:visible;transform:none;border:0;box-shadow:none;border-radius:0;min-width:0;padding:2px 0 8px 10px;transition:none}
+.abas-site .abas-menu a{white-space:normal;padding:8px 14px;font-size:14.5px}
+}
+@media print{.abas-site{display:none}}
+@media (prefers-reduced-motion:reduce){.abas-site .abas-menu,.abas-site .abas-mob span,.abas-site .abas-mob span::before,.abas-site .abas-mob span::after{transition:none}}</style>
+<script>/*abas-site*/(function(){var r=document.currentScript&&document.currentScript.previousElementSibling&&document.currentScript.previousElementSibling.previousElementSibling;if(!r||!r.classList.contains("abas-site"))r=document.querySelector(".abas-site");if(!r)return;
+var b=r.querySelector(".abas-mob"),l=r.querySelector(".abas-lista");
+b.addEventListener("click",function(){var a=b.getAttribute("aria-expanded")!=="true";b.setAttribute("aria-expanded",a);l.classList.toggle("aberta",a);});
+l.addEventListener("click",function(e){var a=e.target.closest("a");if(a&&l.classList.contains("aberta")&&a.getAttribute("href").indexOf("#")>=0){b.setAttribute("aria-expanded","false");l.classList.remove("aberta");}});
+r.querySelectorAll("li.tem-sub").forEach(function(li){var a=li.querySelector(":scope>a");a.setAttribute("aria-haspopup","true");
+a.addEventListener("click",function(e){if(window.matchMedia("(max-width:940px)").matches)return;if(window.matchMedia("(hover:none)").matches&&!li.classList.contains("aberto")){e.preventDefault();r.querySelectorAll("li.aberto").forEach(function(x){x.classList.remove("aberto");});li.classList.add("aberto");}});
+li.addEventListener("keydown",function(e){if(e.key==="Escape"){li.classList.remove("aberto");a.focus();a.blur();}});});
+document.addEventListener("click",function(e){if(!r.contains(e.target))r.querySelectorAll("li.aberto").forEach(function(x){x.classList.remove("aberto");});});})();</script>
 <nav class="sitenav" aria-label="Navegação do site"><a href="subsidios.html">Início</a><a href="#infografico-1">Por estado</a><a href="#infografico-2">Orçamento por tensão e região</a><a href="subsidios.html#metodo">Método e fontes</a></nav>
 <style>.sitenav{display:flex;flex-wrap:wrap;gap:6px 18px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1120px;margin:0 auto;font-size:14px}.sitenav a{color:var(--muted);text-decoration:none;font-weight:600}.sitenav a:hover,.sitenav a:focus-visible{color:var(--fg);text-decoration:underline}</style>
 

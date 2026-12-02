@@ -1,0 +1,30 @@
+# Publica o site na Locaweb a cada push em main (envia so os arquivos alterados).
+# Segredos no GitHub (Settings > Secrets and variables > Actions), cadastrados pelo dono do site:
+#   LOCAWEB_FTP_HOST, LOCAWEB_FTP_USER, LOCAWEB_FTP_PASS   (dados de FTP do painel da Locaweb)
+# Enquanto os segredos nao existirem, o envio e pulado e o GitHub Pages continua como esta.
+name: Publicar na Locaweb
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: locaweb
+jobs:
+  ftp:
+    runs-on: ubuntu-latest
+    env:
+      TEM_FTP: ${{ secrets.LOCAWEB_FTP_HOST != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.TEM_FTP == 'true'
+      - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        if: env.TEM_FTP == 'true'
+        with:
+          server: ${{ secrets.LOCAWEB_FTP_HOST }}
+          username: ${{ secrets.LOCAWEB_FTP_USER }}
+          password: ${{ secrets.LOCAWEB_FTP_PASS }}
+          protocol: ftps
+          server-dir: ./public_html/
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .nojekyll

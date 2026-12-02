@@ -1,0 +1,39 @@
+# FKM Energy Strategy
+
+> Consultoria regulatória e em mercado livre de energia no Brasil, fundada por Franklin Miguel, com mais de 25 anos no setor elétrico (ex-Diretor-Presidente da Electra Energia e da Copel Mercado Livre; ex-Diretor de Regulação e Comercialização da Norte Energia, UHE Belo Monte). Publica estudos independentes feitos com dados públicos da ANEEL, da CCEE e da CVM.
+
+Idioma do site: português do Brasil. Os estudos não são publicações oficiais da ANEEL, da CCEE nem das empresas analisadas.
+
+## Serviços
+
+- [Mercado Livre](https://fkmenergy.com.br/mercado-livre.html): Estratégia de Portfólio de Contratos; Modelos de Contratos; Modelos de Políticas; Simulações
+- [Regulação](https://fkmenergy.com.br/regulacao.html): Apresentações em Reuniões: ANEEL, ONS, CCEE e MME; Recursos: ANEEL, ONS, CCEE e MME; Estudos e Contribuições em Audiências Públicas; Acompanhamento de Processos; Modelagem de Leilões Regulados; M&A e Due Diligence
+- [Treinamento](https://fkmenergy.com.br/treinamento.html): Mercado de Energia; Comercialização; Simulações; Jogos; Planejamento Estratégico e Orçamentário
+- [Contato](https://fkmenergy.com.br/index.html#contato): WhatsApp, e-mail e LinkedIn
+
+## Estudos estratégicos
+
+- [CDE](https://fkmenergy.com.br/subsidios.html): Quem paga e quem recebe os subsídios da conta de luz (CDE), por estado e por nível de tensão, nos orçamentos de 2025 e 2026.
+  - 17 de 27 estados recebem mais subsídios da CDE do que pagam de cota (2025) (fonte: subsidios.html, Principais números (ANEEL, Subsidiômetro))
+  - As distribuidoras de São Paulo pagaram R$ 12,20 bi de cota da CDE em 2025 e receberam R$ 4,72 bi (fonte: subsidios.html, Principais números)
+- [Concentração de Mercado](https://fkmenergy.com.br/concentracao.html): Índices de concentração (HHI) do mercado varejista de energia na área de cada distribuidora e a participação das comercializadoras dentro e fora da área do próprio grupo.
+  - 49 de 93 áreas de concessão têm varejo de energia altamente concentrado (ago/2026) (fonte: index.html, cartão do estudo (CCEE, varejista_consumidor))
+  - Nas áreas da Cemig, a comercializadora do grupo tem 57,8% do varejo; nas demais áreas do país, 3,9% (set/2025 a ago/2026) (fonte: concentracao.html, Dentro e fora de casa)
+- [Abertura do Mercado](https://fkmenergy.com.br/abertura.html): Quanto o consumidor de baixa tensão economizaria ao migrar para o mercado livre, por distribuidora, com premissas que o leitor pode alterar.
+  - 19,8 milhões de unidades de baixa tensão podem ir ao mercado livre: comércio e indústria (B3), demais classes e residências acima de 300 kWh/mês (2025) (fonte: abertura-dados.js (SETOR_DATA 2025: B3 6.416.335 + demais 4.544.081) + Resumo (residencial > 300 kWh: 8.864.233))
+  - Só 10,6% das residências do país (8,9 milhões) consomem mais de 300 kWh por mês (fonte: abertura.html, Resumo (base ANEEL 2025))
+- [Copel](https://fkmenergy.com.br/copel.html): Painel da Copel Distribuição: contrato de concessão, indicadores operacionais, dias críticos, DRE, mercado e GD comparados com as demais distribuidoras, com dados públicos da ANEEL e da CVM.
+  - Lucro líquido da Copel Distribuição sobe 92% e chega a R$ 1,17 bi de janeiro a setembro de 2026 (fonte: ITR 30/09/2026 (CVM): R$ 1.174,8 mi contra R$ 610,7 mi)
+  - Copel tem concessão até 2045 e cumpriu todos os indicadores de qualidade e econômico-financeiros de 2025 (fonte: DFP 2025 (nota 1) e ITR 30/09/2026 (nota 27.2.4), CVM)
+- [Enel São Paulo](https://fkmenergy.com.br/caducidade-enelsp.html): Caducidade da concessão da ENEL Distribuição São Paulo: rito na ANEEL, votos da Diretoria, defesa da empresa, contrato, DRE e confronto dos números do processo com os dados abertos da ANEEL.
+  - 4 de 5 diretores da ANEEL votaram por recomendar a caducidade da concessão da Enel SP; o diretor-geral pediu vista (fonte: caducidade-enelsp.html (ANEEL, Diretoria Colegiada))
+  - Enel SP teve 14,0 dias críticos por conjunto em 2025, a 3ª maior marca entre 36 distribuidoras (fonte: caducidade-enelsp.html, Dias Críticos (ANEEL, ocorrências emergenciais; regra do PRODIST))
+
+## Jogo
+
+- [ACE: Ambiente de Competição em Energia](https://fkmenergy.com.br/ace/index.html): jogo de mercado livre de energia (gerador, comercializador e consumidor livre). O conteúdo do jogo é protegido pelos Termos de Uso e não deve ser usado para treinar modelos.
+
+## Opcional
+
+- [Quem somos](https://fkmenergy.com.br/index.html#quem-somos): trajetória e formação de Franklin Miguel
+- [Mapa do site](https://fkmenergy.com.br/sitemap.xml)
