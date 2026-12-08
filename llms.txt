@@ -22,6 +22,7 @@ Idioma do site: português do Brasil. Os estudos não são publicações oficiai
 - [Abertura do Mercado](https://fkmenergy.com.br/abertura.html): Quanto o consumidor de baixa tensão economizaria ao migrar para o mercado livre, por distribuidora, com premissas que o leitor pode alterar.
   - 19,8 milhões de unidades de baixa tensão podem ir ao mercado livre: comércio e indústria (B3), demais classes e residências acima de 300 kWh/mês (2025) (fonte: abertura-dados.js (SETOR_DATA 2025: B3 6.416.335 + demais 4.544.081) + Resumo (residencial > 300 kWh: 8.864.233))
   - Só 10,6% das residências do país (8,9 milhões) consomem mais de 300 kWh por mês (fonte: abertura.html, Resumo (base ANEEL 2025))
+- [Usina Vencedora](https://fkmenergy.com.br/usina-vencedora.html): Encontre a usina vencedora no perfil do PLD horário: geração hora a hora por fonte, submercado e usina e o custo de modulação frente a um contrato flat, com dados abertos da CCEE desde 2021.
 - [Copel](https://fkmenergy.com.br/copel.html): Painel da Copel Distribuição: contrato de concessão, indicadores operacionais, dias críticos, DRE, mercado e GD comparados com as demais distribuidoras, com dados públicos da ANEEL e da CVM.
   - Lucro líquido da Copel Distribuição sobe 92% e chega a R$ 1,17 bi de janeiro a setembro de 2026 (fonte: ITR 30/09/2026 (CVM): R$ 1.174,8 mi contra R$ 610,7 mi)
   - Copel tem concessão até 2045 e cumpriu todos os indicadores de qualidade e econômico-financeiros de 2025 (fonte: DFP 2025 (nota 1) e ITR 30/09/2026 (nota 27.2.4), CVM)
