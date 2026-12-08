@@ -143,6 +143,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 12.5px; }
 details[open] summary { margin-bottom: 8px; }
 
 .nota { font-size: 12.5px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--hair); border-radius: 10px; padding: 12px 16px; }
+.aviso-mre { border-left: 4px solid var(--cost); margin-bottom: 14px; }
 .nota ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .vazio { padding: 40px 16px; text-align: center; color: var(--muted); }
 
@@ -857,6 +858,15 @@ document.addEventListener("click",function(e){if(!r.contains(e.target))r.querySe
 
   <div class="layout" id="telaEstudo">
     <aside class="filtros" aria-label="Filtros">
+      <fieldset id="fsEnergia" hidden>
+        <legend><h3>Energia considerada</h3></legend>
+        <div class="chips" id="energiaGer">
+          <button class="chip" data-v="gerada" type="button" aria-pressed="true">Energia gerada</button>
+          <button class="chip" data-v="alocada" type="button" aria-pressed="false">Energia alocada (MRE)</button>
+        </div>
+        <p class="hint" id="hintEnergia"></p>
+      </fieldset>
+
       <fieldset class="base">
         <legend><h3 data-t="baseSerie">Base do consumo</h3></legend>
         <div class="chips" data-base="c">
@@ -938,6 +948,7 @@ document.addEventListener("click",function(e){if(!r.contains(e.target))r.querySe
     </aside>
 
     <main id="main">
+      <div class="nota aviso-mre" id="avisoMre" role="status" hidden></div>
       <!-- CONSUMO -->
       <section class="bloco" aria-labelledby="hCons">
         <div class="bloco-head">
@@ -1123,6 +1134,8 @@ document.addEventListener("click",function(e){if(!r.contains(e.target))r.querySe
             <li>Tipos de dia: dias úteis de segunda a sexta; sábado; domingo e feriados nacionais (incluindo Carnaval, Sexta-feira Santa e Corpus Christi). Feriado em sábado conta como feriado.</li>
             <li>Geração: GERACAO_CENTRO_GRAVIDADE do dataset geracao_horaria_usina (portal, mar/2024 em diante) e das planilhas InfoMercado de dados horários de geração (até fev/2024). Hidráulica MRE e fora do MRE pelo tipo de usina da CCEE (UHE, PCH e CGH); térmica a gás inclui GNL; bicombustível gás/óleo é uma categoria própria; "Outras" reúne nuclear, resíduo sólido urbano e demais térmicas.</li>
             <li>Na geração o sinal se inverte: custo de modulação = Σ (flat<sub>mês</sub> − geração<sub>h</sub>) × PLD<sub>h</sub>. Positivo: a usina entrega mais nas horas baratas e fica devendo nas caras, frente a um contrato flat.</li>
+            <li>Energia alocada no MRE (opção "Energia considerada" da aba Geração): a garantia física das usinas do MRE é modulada hora a hora pela geração total do MRE (Regras de Comercialização, Garantia Física, item 2.2). A energia alocada a cada usina na hora é a cota dela no mês × a geração total do MRE na hora; cota = (GF modulada ajustada ao MRE + parte da energia secundária, repartida pela GF) ÷ geração total do MRE no mês. A GF ajustada vem do mre_gf_modulada_usina (portal, abr/2024 em diante) e da aba 006 MRE das planilhas InfoMercado Dados Individuais (2021 a mar/2024). As demais fontes continuam com a geração.</li>
+            <li>Valoração da energia alocada: até dez/2026, <b>forma A</b>, toda a energia alocada vale o PLD do submercado da usina. A partir de jan/2027, <b>forma B</b>: a energia alocada fica no submercado onde foi gerada (Regras, MRE, item 1.1.4). Em cada hora a usina cobre a alocação com a própria geração, depois com a sobra do próprio submercado e o resto com a sobra dos outros submercados, que vale o PLD médio dessa sobra; sem alívio de exposição. Quando o período escolhido tem horas dos dois critérios, um aviso aparece no topo da aba.</li>
             </ul>
         </div>
       </section>
@@ -1241,11 +1254,60 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
 
   const p0 = Date.parse(D.p0 + "T00:00:00Z"), pFim = p0 + (D.ph / 24 - 1) * DAY;
 
+  // ---- Energia alocada no MRE (opção "Energia considerada" da aba Geração; decisões do usuário em 08/12/2026) ----
+  // Variante do estudo da geração em que a hidráulica MRE de cada submercado é a energia que o MRE aloca às usinas
+  // (cota da GF ajustada ao MRE + energia secundária × geração total do MRE na hora; ver MontarMre no Relatorio.cs).
+  // Forma A (até dez/2026): toda a energia alocada vale o PLD do submercado da usina. Forma B (a partir de D.mre.inicioB):
+  // a parte coberta pela sobra de outros submercados fica numa série à parte (|EXT, "canal" de preço 4+s) e vale o PLD
+  // médio dessa sobra (pext), sem alívio de exposição. Fica fora de MODOS; o Portfólio de geração escolhe a variante pela mesma energiaGer.
+  let GER_ALOC = null;
+  const MRE = { tB: Infinity, jB: Infinity, jOff: 0, b: null };
+  if (D.mre && MODOS.geracao && Date.parse(D.mre.c0 + "T00:00:00Z") === MODOS.geracao.c0 && D.mre.nh === MODOS.geracao.nh) {
+    const G = MODOS.geracao, dec = await decodificar(D.mre.bin, D.mre.chaves.length);
+    const cons = Object.assign({}, G.cons), KMa = Object.assign({}, G.KM), tota = Object.assign({}, G.tot);
+    const keysA = G.keys.filter((k) => G.KM[k].r !== "HIDRO_MRE");
+    G.keys.filter((k) => G.KM[k].r === "HIDRO_MRE").forEach((k) => { delete cons[k]; delete KMa[k]; delete tota[k]; });
+    const gTot = new Float64Array(G.nh);
+    for (let s = 0; s < 4; s++) {
+      const al = dec[s], ex = dec[4 + s], loc = new Float32Array(G.nh);
+      let tl = 0, te = 0;
+      for (let i = 0; i < G.nh; i++) { const e = Math.max(0, Math.min(ex[i], al[i])); loc[i] = al[i] - e; ex[i] = e; tl += loc[i]; te += e; gTot[i] += al[i]; }
+      const k = "HIDRO_MRE|" + s + "|GERACAO"; cons[k] = loc; KMa[k] = { r: "HIDRO_MRE", s, c: "GERACAO" }; tota[k] = tl; keysA.push(k);
+      if (te > 0) { const ke = "HIDRO_MRE|" + s + "|EXT"; cons[ke] = ex; KMa[ke] = { r: "HIDRO_MRE", s, c: "GERACAO", canal: 4 + s }; tota[ke] = te; keysA.push(ke); }
+    }
+    // matriz: as linhas da hidráulica MRE trocadas pelas da energia alocada (exatas, calculadas no Relatorio.cs)
+    const M0 = G.M, diH = M0.dims.indexOf("HIDRO_MRE"), ciG = Math.max(0, M0.cats.indexOf("GERACAO"));
+    const mIdx = new Map(M0.meses.map((m, i) => [m, i]));
+    const rowsA = M0.rows.filter((r) => r[1] !== diH);
+    if (diH >= 0) D.mre.mat.forEach(([mes, s, v, custo, vp]) => { const mi = mIdx.get(mes); if (mi != null) rowsA.push([mi, diH, s, ciG, v, custo, vp]); });
+    // mês (índice em M.meses) de cada hora da série, para a consulta por usina
+    const mesH = new Int16Array(G.nh);
+    for (let i = 0; i < G.nh; i += 24) { const mi = mIdx.has(iso0(G.c0 + i * 3600000)) ? mIdx.get(iso0(G.c0 + i * 3600000)) : -1; for (let h = 0; h < 24 && i + h < G.nh; h++) mesH[i + h] = mi; }
+    GER_ALOC = Object.assign({}, G, { cons, KM: KMa, keys: keysA, tot: tota, totGeral: keysA.reduce((a, k) => a + tota[k], 0),
+      M: { meses: M0.meses, dims: M0.dims, cats: M0.cats, rows: rowsA }, aloc: true, gTot, mesH });
+    MRE.tB = Date.parse(D.mre.inicioB + "-01T00:00:00Z");
+    MRE.jB = Math.round((MRE.tB - p0) / 3600000);
+    MRE.jOff = Math.round((G.c0 - p0) / 3600000);
+    if (D.mre.b) MRE.b = { i0: D.mre.b.i0, n: D.mre.b.n, fr: await decodificar(D.mre.b.fr, 4), pext: (await decodificar(D.mre.b.pext, 1))[0] };
+  }
+  function iso0(t) { return new Date(t).toISOString().slice(0, 7); }
+  // Preço do canal 4+s (parte da energia alocada coberta por sobra de outros submercados): PLD médio dessa sobra na forma B;
+  // antes do início da forma B, ou numa hora sem dado de alocação, o PLD do submercado da usina (forma A).
+  function precoExt(s, j) {
+    const v = D.pld[s][j];
+    if (j < MRE.jB || !MRE.b) return v;
+    const i = j - MRE.jOff - MRE.b.i0, pe = i >= 0 && i < MRE.b.n ? MRE.b.pext[i] : NaN;
+    return isNaN(pe) ? v : pe;
+  }
+  // "gerada" ou "alocada" (só na aba Geração); lido do armazenamento antes de escolher o estudo ativo
+  let energiaGer = "gerada";
+  try { const s0 = JSON.parse(localStorage.getItem("modulacao-filtros-v3") || "null"); if (s0 && s0.energia === "alocada") energiaGer = "alocada"; } catch (e) { /* ignora */ }
+
   // Estudo ativo. As variáveis abaixo apontam para os dados dele e mudam na troca de aba.
   // "ramos" = dimensão principal (ramo de atividade no consumo, tipo de fonte na geração).
   let MD, c0, cFim, keys, KM, ramos, tot, totGeral;
   function usarModo(nome) {
-    MD = MODOS[nome] || MODOS.consumo;
+    MD = nome === "geracao" && energiaGer === "alocada" && GER_ALOC ? GER_ALOC : (MODOS[nome] || MODOS.consumo);
     D.cons = MD.cons; D.nh = MD.nh;
     c0 = MD.c0; cFim = c0 + (MD.nh / 24 - 1) * DAY;
     keys = MD.keys; KM = MD.KM; ramos = MD.dims; tot = MD.tot; totGeral = MD.totGeral;
@@ -1306,7 +1368,7 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
       const sel = {}; for (const nome in MODOS) sel[nome] = [...MODOS[nome].sel];
       localStorage.setItem("modulacao-filtros-v3", JSON.stringify({ sel, cats: [...st.cats], c1: st.c1, c2: st.c2, p1: st.p1, p2: st.p2,
         separar: st.separar, subCusto: st.subCusto, subsC: [...st.subsC], separarSub: st.separarSub,
-        baseSerie: st.baseSerie, separarDim: st.separarDim, tipoPerfil: st.tipoPerfil }));
+        baseSerie: st.baseSerie, separarDim: st.separarDim, tipoPerfil: st.tipoPerfil, energia: energiaGer }));
       localStorage.setItem("modulacao-aba", abaAtiva);
     } catch (e) { /* ignora */ }
   }
@@ -1347,6 +1409,7 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     $("header.top p").textContent = t.lead;
     $("#fsCats").hidden = MD.ger;
     $("#fsUsina").hidden = !MD.ger;
+    $("#fsEnergia").hidden = !MD.ger || !GER_ALOC;
     $("#matCat").hidden = MD.ger;
     document.querySelectorAll(".aba").forEach((b) => b.setAttribute("aria-selected", b.dataset.modo === abaAtiva));
     Object.entries(TELAS).forEach(([k, sel]) => { $(sel).hidden = abaAtiva !== k; });
@@ -1411,6 +1474,22 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     });
   }
   montarDims();
+  // Energia considerada (aba Geração): a primeira escolha; todo o estudo (séries, perfis, custo, matriz e usinas) segue ela
+  document.querySelectorAll("#energiaGer .chip").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.v === energiaGer || !GER_ALOC) return;
+    energiaGer = b.dataset.v;
+    usarModo("geracao"); st.ramos = MD.sel;
+    montarDims(); aplicarTextos(); sync();
+    if (st.usina) escolherUsinaGeracao(st.usina.us); else atualizar();
+  }));
+  if (GER_ALOC) {
+    const ateA = new Date(MRE.tB - DAY), iniB = new Date(MRE.tB);
+    const lbl = (d) => MESES[d.getUTCMonth()] + "/" + d.getUTCFullYear();
+    $("#hintEnergia").innerHTML = "<b>Gerada</b>: geração medida de cada usina no centro de gravidade. <b>Alocada</b>: nas usinas do MRE, a energia que o MRE aloca a cada uma " +
+      "(GF ajustada ao MRE mais a energia secundária, com o perfil horário da geração total do MRE); as demais fontes continuam com a geração. " +
+      "Até " + lbl(ateA) + ", a energia alocada vale o PLD do submercado da usina (forma A); a partir de " + lbl(iniB) + ", o PLD do submercado onde foi gerada (forma B). " +
+      "Dados oficiais da CCEE desde jan/2021.";
+  }
   $("#rTodos").addEventListener("click", () => { ramos.forEach((r) => st.ramos.add(r)); sync(); atualizar(); });
   $("#rNenhum").addEventListener("click", () => { st.ramos.clear(); sync(); atualizar(); });
 
@@ -1422,13 +1501,16 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     if (TELAS[alvo]) { abaAtiva = alvo; salvar(); aplicarTextos(); renderTela(); return; }
     const vinhaDeTela = !!TELAS[abaAtiva];
     abaAtiva = alvo;
-    if (vinhaDeTela && alvo === MD.nome) { aplicarTextos(); salvar(); atualizar(); return; }
+    // A energia considerada pode ter mudado no Portfólio de geração: aí a variante do estudo também muda
+    const variante = alvo === "geracao" && energiaGer === "alocada" && GER_ALOC ? GER_ALOC : MODOS[alvo];
+    if (vinhaDeTela && alvo === MD.nome && variante === MD) { aplicarTextos(); salvar(); atualizar(); return; }
     usarModo(alvo);
     st.ramos = MD.sel;
     st.c1 = Math.max(c0, Math.min(st.c1, cFim)); st.c2 = Math.max(st.c1, Math.min(st.c2, cFim));
     BASES.c.ini = c0; BASES.c.fim = cFim; BASES.c.el1.min = BASES.c.el2.min = iso(c0); BASES.c.el1.max = BASES.c.el2.max = iso(cFim);
     if (MD.ger) mt.dims.delete("cat");
-    montarDims(); aplicarTextos(); sync(); atualizar();
+    montarDims(); aplicarTextos(); sync();
+    if (MD.ger && st.usina) escolherUsinaGeracao(st.usina.us); else atualizar();
   }));
 
   // Bases: campos de data e atalhos
@@ -1499,6 +1581,7 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
   document.querySelectorAll("#unidadePld .chip").forEach((b) => b.addEventListener("click", () => { st.unidadePld = b.dataset.v; sync(); atualizar(); }));
 
   function sync() {
+    document.querySelectorAll("#energiaGer .chip").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === energiaGer));
     elSubsC.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", st.subsC.has(+b.dataset.i)));
     document.querySelectorAll("#modoSub .chip").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.v === "1") === st.separarSub));
     document.querySelectorAll("#modoDim .chip").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.v === "1") === st.separarDim));
@@ -1528,15 +1611,17 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
   const novoPerfil = (ng) => Array.from({ length: ng }, () => ({ s: new Float64Array(24), n: new Float64Array(24) }));
   const media = (p, h) => (p && p.n[h] ? p.s[h] / p.n[h] : NaN);
 
-  // Preço de uma hora do PLD: submercado fixo ou média ponderada pelo mix de submercados (pesos w)
+  // Preço de uma hora do PLD: submercado fixo ou média ponderada pelo mix de submercados (pesos w).
+  // Com a energia alocada no MRE, w tem 8 canais: 0–3 = PLD do submercado; 4–7 = parte da hidráulica MRE do submercado
+  // 0–3 coberta por sobra de outros submercados (forma B; precoExt).
   function preco(j, w) {
     if (st.subCusto !== "MIX") { const v = D.pld[+st.subCusto][j]; return v == null ? NaN : v; }
     if (!w) return NaN;
     let p = 0;
-    for (let s = 0; s < 4; s++) { if (w[s] > 0) { const v = D.pld[s][j]; if (v == null) return NaN; p += w[s] * v; } }
+    for (let c = 0; c < w.length; c++) { if (w[c] > 0) { const v = c < 4 ? D.pld[c][j] : precoExt(c - 4, j); if (v == null || isNaN(v)) return NaN; p += w[c] * v; } }
     return p;
   }
-  const normaliza = (t) => { const s = t[0] + t[1] + t[2] + t[3]; return s > 0 ? t.map((x) => x / s) : null; };
+  const normaliza = (t) => { const s = t.reduce((a, b) => a + b, 0); return s > 0 ? t.map((x) => x / s) : null; };
 
   // Custo contra flat mensal a partir de uma lista de horas {mes, g, c, p}.
   // Consumo: Σ (C_h − flat) P_h. Geração (MD.sinal = −1): Σ (flat − G_h) P_h. Positivo = custo.
@@ -1568,7 +1653,13 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     const n = Math.max(0, i2 - i1);
     const C = new Float64Array(n);
     const Cs = [0, 1, 2, 3].map(() => new Float64Array(n));
-    selKeys.forEach((k) => { const a = D.cons[k], cs = Cs[KM[k].s]; for (let i = 0; i < n; i++) { const v = a[i1 + i]; C[i] += v; cs[i] += v; } });
+    // Canais de preço: o submercado; na energia alocada, também a parte vinda de outros submercados (KM.canal = 4+s)
+    const nCan = MD.aloc ? 8 : 4;
+    const Ce = MD.aloc ? Array.from({ length: 8 }, () => new Float64Array(n)) : Cs;
+    selKeys.forEach((k) => {
+      const a = D.cons[k], cs = Cs[KM[k].s], ce = MD.aloc ? Ce[KM[k].canal != null ? KM[k].canal : KM[k].s] : null;
+      for (let i = 0; i < n; i++) { const v = a[i1 + i]; C[i] += v; cs[i] += v; if (ce) ce[i] += v; }
+    });
     const T = new Int8Array(n);
     for (let i = 0; i < n; i += 24) { const t = tipoDia(c0 + (i1 + i) * HOUR); for (let h = 0; h < 24 && i + h < n; h++) T[i + h] = t; }
 
@@ -1585,10 +1676,10 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     const mediaC = n ? somaC / n : 0;
 
     // Divisão do consumo entre submercados por mês do ano da base (para aplicar o perfil típico ao PLD)
-    const mixMoy = Array.from({ length: 12 }, () => [0, 0, 0, 0]), mixTot = [0, 0, 0, 0];
+    const mixMoy = Array.from({ length: 12 }, () => new Array(nCan).fill(0)), mixTot = new Array(nCan).fill(0);
     for (let i = 0; i < n; i += 24) {
       const moy = new Date(c0 + (i1 + i) * HOUR).getUTCMonth();
-      for (let s = 0; s < 4; s++) { let d = 0; for (let h = 0; h < 24 && i + h < n; h++) d += Cs[s][i + h]; mixMoy[moy][s] += d; mixTot[s] += d; }
+      for (let s = 0; s < nCan; s++) { let d = 0; for (let h = 0; h < 24 && i + h < n; h++) d += Ce[s][i + h]; mixMoy[moy][s] += d; mixTot[s] += d; }
     }
     const wMoy = mixMoy.map(normaliza), wTot = normaliza(mixTot);
 
@@ -1621,7 +1712,7 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
         if (i < 0 || i >= n || j < 0 || j >= D.ph) continue;
         if (!(C[i] > 0)) continue;
         // Com o consumo real, o PLD de cada submercado pesa pela parte dele no consumo desta hora
-        const mes = iso(t).slice(0, 7), p = preco(j, [Cs[0][i] / C[i], Cs[1][i] / C[i], Cs[2][i] / C[i], Cs[3][i] / C[i]]);
+        const mes = iso(t).slice(0, 7), p = preco(j, Ce.map((a) => a[i] / C[i]));
         if (isNaN(p)) continue;
         horasReais.push({ mes, g: gIdx(T[i]), c: C[i], p });
       }
@@ -1796,6 +1887,22 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
 
   // ---------------- render ----------------
   let R;
+  // Aviso no topo da aba Geração quando, com a energia alocada, a base da geração ou a do PLD tem meses dos dois critérios
+  // (forma A até o mês anterior a D.mre.inicioB, forma B a partir dele). Pedido do usuário em 08/12/2026.
+  function avisoMre() {
+    const el = $("#avisoMre");
+    if (!(MD.ger && MD.aloc)) { el.hidden = true; return; }
+    const tB = MRE.tB, lbl = (d) => MESES[d.getUTCMonth()] + "/" + d.getUTCFullYear();
+    const ateA = lbl(new Date(tB - DAY)), iniB = lbl(new Date(tB));
+    const mistura = (a, b) => a < tB && b >= tB;
+    const bases = [mistura(st.c1, st.c2) ? "da geração" : null, mistura(st.p1, st.p2) ? "do PLD" : null].filter(Boolean);
+    el.hidden = !bases.length;
+    if (!bases.length) return;
+    el.innerHTML = "<b>Atenção: " + (bases.length > 1 ? "as bases da geração e do PLD misturam" : "a base " + bases[0] + " mistura") + " dois critérios para a energia alocada no MRE.</b> " +
+      "Até " + ateA + ", <b>forma A</b>: toda a energia alocada à usina vale o PLD do submercado da usina. " +
+      "A partir de " + iniB + ", <b>forma B</b>: a energia alocada vale o PLD do submercado onde foi gerada; a parte coberta pela sobra de outros submercados vale o PLD médio dessa sobra, sem alívio de exposição. " +
+      "Os totais, médias e o custo do período somam as horas dos dois critérios.";
+  }
   function atualizar() {
     salvar();
     R = calcular();
@@ -1808,7 +1915,9 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
                           : (nRamos === ramos.length ? "Todos os ramos" : nRamos + (nRamos === 1 ? " ramo" : " ramos"));
     const catTxt = MD.ger ? "" : " · " + CATS.filter((c) => st.cats.has(c[0])).map((c) => c[1].toLowerCase()).join(", ");
     $("#descCons").textContent = (MD.ger && st.usina ? st.usina.rotulo : dimTxt + catTxt) +
-      " · base " + t.doSerie + " de " + br(st.c1) + " a " + br(st.c2) + "." + (MD.ger && st.usina ? " Os filtros de submercado e fonte ao lado só restringem a lista de usinas; limpe as usinas para voltar ao conjunto." : "");
+      " · base " + t.doSerie + " de " + br(st.c1) + " a " + br(st.c2) + "." + (MD.ger && st.usina ? " Os filtros de submercado e fonte ao lado só restringem a lista de usinas; limpe as usinas para voltar ao conjunto." : "") +
+      (MD.aloc ? " Energia alocada: a hidráulica MRE é a energia que o MRE aloca às usinas; as demais fontes, a geração." : "");
+    avisoMre();
     if (!MD.ger) {
       const m1 = iso(st.c1).slice(0, 7), m2 = iso(st.c2).slice(0, 7);
       const varMWh = Object.entries(D.varejo || {}).filter(([m]) => m >= m1 && m <= m2).reduce((a, [, v]) => a + v, 0);
@@ -2091,7 +2200,8 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     const nMeses = M.meses.filter((m) => m >= m1 && m <= m2).length;
     const ate = mesLbl(M.meses.filter((m) => m <= m2).slice(-1)[0] || m2);
     $("#descMat").textContent = MD.ger
-      ? "Custo mensal com a geração real hora a hora, contra um flat mensal liquidado ao PLD do submercado da usina (positivo = custo para o gerador). " +
+      ? (MD.aloc ? "Custo mensal com a energia hora a hora (hidráulica MRE: energia alocada no MRE, forma A até " + MESES[new Date(MRE.tB - DAY).getUTCMonth()] + "/" + new Date(MRE.tB - DAY).getUTCFullYear() + " e forma B depois; demais fontes: geração), contra um flat mensal (positivo = custo para o gerador). "
+                 : "Custo mensal com a geração real hora a hora, contra um flat mensal liquidado ao PLD do submercado da usina (positivo = custo para o gerador). ") +
         nMeses + " meses (" + mesLbl(m1) + " a " + ate + ") da base da geração, com as fontes e os submercados marcados ao lado. " +
         "Valores de grupos somam custos e volumes das células; R$/MWh = custo ÷ geração."
       : "Custo mensal com o consumo real hora a hora, contra um flat mensal liquidado ao PLD do submercado da carga. " +
@@ -3676,19 +3786,48 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
   //     agregadas por padrão, e "Separar fontes/submercados" continuam valendo) ---
   const CACHE_SERIE_USINA = {};
   let pedidoUsinas = 0;
+  // Cota mensal de cada usina na geração total do MRE (catálogo, bloco "mre"): Map mês "AAAA-MM" -> cota
+  function cotaMreUsina(c, iu) {
+    if (!c.mre) return null;
+    if (!c.cotaU) { c.cotaU = new Map(); c.mre.q.forEach(([i, im, q]) => { let m = c.cotaU.get(i); if (!m) { m = new Map(); c.cotaU.set(i, m); } m.set(c.mre.meses[im], q); }); }
+    return c.cotaU.get(iu) || null;
+  }
   async function escolherUsinaGeracao(us) {
-    const G = MODOS.geracao, meu = ++pedidoUsinas;
+    const G = energiaGer === "alocada" && GER_ALOC ? GER_ALOC : MODOS.geracao, meu = ++pedidoUsinas;
     if (!us || !us.length) { st.usina = null; atualizar(); return; }
     $("#descCons").textContent = "Carregando a série horária de " + us.length + (us.length > 1 ? " usinas…" : " usina…");
     try {
       const M0 = G.M, rows = [], keys = [], ci = Math.max(0, M0.cats.indexOf("GERACAO"));
       for (const u of us) {
-        const k = "USINA|" + u.i + "|GERACAO";
-        if (!CACHE_SERIE_USINA[u.i]) {
-          const serie = await serieUsina(u.i, G.c0, G.nh);
-          for (let i = 0; i < serie.length; i++) if (isNaN(serie[i])) serie[i] = 0;
-          // matriz da usina: por mês, geração, Σ(G − flat)·PLD e Σ G·PLD, com o PLD do submercado dela
-          const s = u.sub >= 0 ? u.sub : 0, ri = Math.max(0, M0.dims.indexOf(u.fonte)), rU = [];
+        const k = "USINA|" + u.i + "|GERACAO", ke = "USINA|" + u.i + "|EXT", ck = (G.aloc ? "a" : "g") + u.i;
+        if (!CACHE_SERIE_USINA[ck]) {
+          const ckG = "g" + u.i;
+          if (!CACHE_SERIE_USINA[ckG + "s"]) {
+            const serie = await serieUsina(u.i, MODOS.geracao.c0, MODOS.geracao.nh);
+            for (let i = 0; i < serie.length; i++) if (isNaN(serie[i])) serie[i] = 0;
+            CACHE_SERIE_USINA[ckG + "s"] = serie;
+          }
+          const ger = CACHE_SERIE_USINA[ckG + "s"], s = u.sub >= 0 ? u.sub : 0;
+          // Energia alocada: nos meses em que a usina está no MRE, cota do mês × geração total do MRE na hora; nos demais
+          // (e nas usinas fora do MRE), a geração. Forma B: a parte do déficit da usina não coberta no próprio submercado
+          // (1 − fração coberta no submercado, calculada no Relatorio.cs) vai para a série |EXT, ao PLD da sobra externa.
+          let serie = ger, ext = null;
+          if (G.aloc) {
+            const cot = cotaMreUsina(USINAS.cat, u.i);
+            if (cot) {
+              serie = new Float32Array(G.nh); ext = new Float32Array(G.nh); let temExt = false;
+              for (let i = 0; i < G.nh; i++) {
+                const mi = G.mesH[i], q = mi >= 0 ? cot.get(M0.meses[mi]) : undefined;
+                const a = q != null ? q * G.gTot[i] : ger[i];
+                let e = 0;
+                if (q != null && MRE.b && i >= MRE.b.i0 && i - MRE.b.i0 < MRE.b.n) { const own = Math.min(ger[i], a); e = Math.max(0, (a - own) * (1 - MRE.b.fr[s][i - MRE.b.i0])); }
+                serie[i] = a - e; ext[i] = e; if (e > 0) temExt = true;
+              }
+              if (!temExt) ext = null;
+            }
+          }
+          // matriz da usina: por mês, energia, Σ(E − flat)·P e Σ E·P, com o PLD do submercado dela (e o da sobra externa na forma B)
+          const ri = Math.max(0, M0.dims.indexOf(u.fonte)), rU = [];
           M0.meses.forEach((m, mi) => {
             const t1 = Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1), t2 = Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1);
             let c = 0, cp = 0, sp = 0, n = 0;
@@ -3696,15 +3835,18 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
               const i = Math.round((t - G.c0) / HOUR), j = Math.round((t - p0) / HOUR);
               if (i < 0 || i >= G.nh || j < 0 || j >= D.ph) continue;
               const pr = D.pld[s][j]; if (pr == null) continue;
-              c += serie[i]; cp += serie[i] * pr; sp += pr; n++;
+              const e = ext ? ext[i] : 0, a = serie[i] + e;
+              const pe = e > 0 ? (serie[i] * pr + e * precoExt(s, j)) / a : pr;
+              c += a; cp += a * pe; sp += pe; n++;
             }
             if (n && c) rU.push([mi, ri, s, ci, c, cp - (c / n) * sp, cp]);
           });
-          CACHE_SERIE_USINA[u.i] = { serie, rows: rU, s };
+          CACHE_SERIE_USINA[ck] = { serie, ext, rows: rU, s };
         }
-        const cs = CACHE_SERIE_USINA[u.i];
-        G.cons[k] = cs.serie; G.KM[k] = { r: u.fonte, s: cs.s, c: "GERACAO" };
-        keys.push(k); cs.rows.forEach((r) => rows.push(r));
+        const cs = CACHE_SERIE_USINA[ck];
+        G.cons[k] = cs.serie; G.KM[k] = { r: u.fonte, s: cs.s, c: "GERACAO" }; keys.push(k);
+        if (cs.ext) { G.cons[ke] = cs.ext; G.KM[ke] = { r: u.fonte, s: cs.s, c: "GERACAO", canal: 4 + cs.s }; keys.push(ke); }
+        cs.rows.forEach((r) => rows.push(r));
       }
       if (meu !== pedidoUsinas) return;   // a seleção mudou enquanto carregava
       const nomes = us.map((u) => u.nome);
@@ -3858,17 +4000,24 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     const YMET = ger ? [["pld", "PLD capturado"]] : [["pld", "PLD pago"], ["mod", "Custo de modulação"], ["dif", "PLD pago − PLD médio"]];
     const nomeY = { pld: ger ? "PLD capturado" : "PLD pago", mod: "Custo de modulação", dif: "PLD pago − PLD médio do submercado" };
 
-    // Ativos e as chaves que os compõem (no consumo, uma chave por categoria)
-    const mapa = new Map();
-    M.keys.forEach((k) => {
-      const m = M.KM[k], g = ger ? PORT_FONTES[m.r] : m.r;
-      if (!g) return;
-      const id = g + "|" + m.s;
-      if (!mapa.has(id)) mapa.set(id, { id, g, s: m.s, chaves: [] });
-      mapa.get(id).chaves.push(k);
-    });
+    // Ativos e as chaves que os compõem (no consumo, uma chave por categoria). Na geração há duas variantes, com a mesma
+    // lista de ativos: energia gerada (MODOS.geracao) e energia alocada no MRE (GER_ALOC, com as séries |EXT da forma B).
+    // A escolha é a mesma da aba Geração (energiaGer).
     const ordemG = ger ? ["HIDRO", "EOLICA", "SOLAR"] : M.dims;
-    const ATIVOS = [...mapa.values()].sort((a, b) => a.s - b.s || ordemG.indexOf(a.g) - ordemG.indexOf(b.g));
+    const montarAtivos = (Mx) => {
+      const mapa = new Map();
+      Mx.keys.forEach((k) => {
+        const m = Mx.KM[k], g = ger ? PORT_FONTES[m.r] : m.r;
+        if (!g) return;
+        const id = g + "|" + m.s;
+        if (!mapa.has(id)) mapa.set(id, { id, g, s: m.s, chaves: [] });
+        mapa.get(id).chaves.push(k);
+      });
+      return [...mapa.values()].sort((a, b) => a.s - b.s || ordemG.indexOf(a.g) - ordemG.indexOf(b.g));
+    };
+    const ATIVOS_G = montarAtivos(M), ATIVOS_A = ger && GER_ALOC ? montarAtivos(GER_ALOC) : null;
+    const alocada = () => ger && !!ATIVOS_A && energiaGer === "alocada";
+    const lblMre = (t) => { const d = new Date(t); return MESES[d.getUTCMonth()] + "/" + d.getUTCFullYear(); };
     const nomeG = (g) => (ger ? PORT_NOME[g] : M.nomeDim(g));
     const nomeAt = (a) => nomeG(a.g) + " · " + SUBS[a.s];
     // Cor do ativo: fonte na geração; no consumo, os 7 maiores ramos (as mesmas cores da aba "Consumo mensal") e cinza nos demais
@@ -3923,7 +4072,11 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
 
     const chips = (id, itens) => '<div class="chips" id="' + p + id + '">' + itens.map(([v, t]) => '<button class="chip" data-v="' + v + '" type="button">' + t + "</button>").join("") + "</div>";
     tela.innerHTML =
-      '<div class="card pld-ctrl"><div class="mat-ctrl">' +
+      '<div class="card pld-ctrl">' +
+      (ger && ATIVOS_A ? '<div class="mat-ctrl"><div class="grp"><span class="eyebrow">Energia considerada</span>' + chips("Energia", [["gerada", "Energia gerada"], ["alocada", "Energia alocada no MRE"]]) + "</div>" +
+        '<p class="hint" style="flex:1;min-width:260px;margin:0">A mesma escolha da aba Geração. <b>Alocada</b>: a hidráulica MRE de cada submercado é a energia que o MRE aloca às usinas; eólica, fotovoltaica e hidráulica fora do MRE continuam com a geração. ' +
+        "Até " + lblMre(MRE.tB - DAY) + " vale o PLD do submercado da usina (forma A); a partir de " + lblMre(MRE.tB) + ", a parte coberta pela sobra de outros submercados vale o PLD médio dessa sobra (forma B).</p></div>" : "") +
+      '<div class="mat-ctrl">' +
         '<div class="grp"><span class="eyebrow">Histórico</span><div class="chips" id="' + p + 'Presets">' +
           '<button class="chip" data-p="12" type="button">12 meses</button><button class="chip" data-p="ano" type="button">Ano atual</button>' +
           '<button class="chip" data-p="24" type="button">2 anos</button><button class="chip" data-p="0" type="button">Tudo</button></div></div>' +
@@ -3963,7 +4116,8 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
         '<div class="card"><div class="card-head"><h3>Ativos isolados</h3><button class="chip" data-copiar="' + p + 'TabAt" type="button">Copiar tabela</button></div><div class="tabwrap"><table id="' + p + 'TabAt"></table></div></div>' +
         '<div class="card"><details><summary>Matriz de correlação dos perfis</summary><div class="tabwrap mat"><table id="' + p + 'TabCor"></table></div></details></div>' +
         '<div class="nota"><b>Como a fronteira é calculada</b><ul>' +
-          "<li>Cada ativo é " + (ger ? "uma fonte num submercado (fotovoltaica, eólica e hidráulica; a hidráulica soma as usinas do MRE e as de fora do MRE)." : "um ramo de atividade num submercado, somando as categorias marcadas (livre, especial, autoprodutor).") + " Peso = participação do ativo na energia da carteira.</li>" +
+          "<li>Cada ativo é " + (ger ? "uma fonte num submercado (fotovoltaica, eólica e hidráulica; a hidráulica soma as usinas do MRE e as de fora do MRE)." +
+            (ATIVOS_A ? " Com <b>energia alocada no MRE</b>, a parte MRE da hidráulica é a energia que o MRE aloca às usinas do submercado (a mesma da aba Geração), no perfil e no PLD; na forma B, a parcela coberta pela sobra de outros submercados entra no PLD capturado pelo PLD médio dessa sobra." : "") : "um ramo de atividade num submercado, somando as categorias marcadas (livre, especial, autoprodutor).") + " Peso = participação do ativo na energia da carteira.</li>" +
           "<li><b>Medida do risco</b> (eixo x, desvio padrão amostral do perfil da carteira, em p.u.):<ul>" +
             "<li><b>Série bruta</b>: energia de cada hora (base horária) ou MWmed de cada mês (base mensal) ÷ média do ativo no período. Mistura tendência, sazonalidade e variações não recorrentes.</li>" +
             "<li><b>Sem tendência</b>: razão entre a série e a média móvel centrada de 12 meses (média 2×12) do MWmed mensal, mês a mês ou hora a hora. Remove o crescimento das fontes e preserva os componentes sazonal e irregular.</li>" +
@@ -4003,6 +4157,11 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
     q("Medida").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { est.medida = b.dataset.v; est.sel = 0; render(); }));
     if (!ger) q("Ymet").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { est.ymet = b.dataset.v; est.sel = 0; render(); }));
     q("Zoom").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { est.zoom = b.dataset.v === "1"; render(); }));
+    // Energia considerada: a variável é a da aba Geração (usarModo lê energiaGer ao voltar para ela); salvar() grava a escolha
+    if (ger && ATIVOS_A) q("Energia").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.v === energiaGer) return;
+      energiaGer = b.dataset.v; salvar(); est.sel = 0; render();
+    }));
     q("Corte").value = est.corte;
     q("Corte").addEventListener("change", (e) => { const v = +e.target.value; est.corte = v >= 0 ? v : 0; est.sel = 0; render(); });
     q("Limitar").addEventListener("change", (e) => { est.limitar = e.target.checked; est.sel = 0; render(); });
@@ -4038,14 +4197,18 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
       const hRef0 = Math.round((Date.UTC(anoRef, 0, 1) - M.c0) / HOUR), hRef1 = Math.min(M.nh, Math.round((Date.UTC(anoRef + 1, 0, 1) - M.c0) / HOUR));
       const mIni = mesHora[i0], mFim = mesHora[i0 + H - 1];
       // Série completa de cada ativo (para a média móvel, que usa dados de fora do período) e grandezas do período
-      const cand = ATIVOS.filter((a) => est.subs.has(a.s)).map((a) => {
+      // Variante da energia (gerada ou alocada no MRE); as duas têm o mesmo calendário (c0, nh) da geração
+      const Mx = alocada() ? GER_ALOC : M, lista = alocada() ? ATIVOS_A : ATIVOS_G;
+      const cand = lista.filter((a) => est.subs.has(a.s)).map((a) => {
         const e = new Float64Array(M.nh), refCat = {};
+        let ex = null;                                                  // parte vinda da sobra de outros submercados (forma B)
         a.chaves.forEach((k) => {
-          const cat = M.KM[k].c;
+          const cat = Mx.KM[k].c;
           if (!ger && !est.cats.has(cat)) return;
-          const src = M.cons[k];
+          const src = Mx.cons[k], ehExt = Mx.KM[k].canal >= 4;
+          if (ehExt && !ex) ex = new Float64Array(M.nh);
           let r = 0;
-          for (let h = 0; h < M.nh; h++) { const v = src[h]; if (v === v) { e[h] += v; if (h >= hRef0 && h < hRef1) r += v; } }
+          for (let h = 0; h < M.nh; h++) { const v = src[h]; if (v === v) { e[h] += v; if (ehExt) ex[h] += v; if (h >= hRef0 && h < hRef1) r += v; } }
           refCat[cat] = (refCat[cat] || 0) + (hRef1 > hRef0 ? r / (hRef1 - hRef0) : 0);
         });
         const P = D.pld[a.s];
@@ -4058,7 +4221,8 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
         let soma = 0, sp = 0, smod = 0;
         for (let h = 0; h < H; h++) if (ok[h]) {
           const v = e[i0 + h], pr = P[j0 + h], m = mesHora[i0 + h];
-          soma += v; sp += v * pr; smod += (v - sF[m] / nF[m]) * pr;
+          soma += v; smod += (v - sF[m] / nF[m]) * pr;
+          if (ex && ex[i0 + h]) { const x = ex[i0 + h]; sp += (v - x) * pr + x * precoExt(a.s, j0 + h); } else sp += v * pr;
         }
         const R = soma > 0 ? sp / soma : NaN;
         const y = ger || est.ymet === "pld" ? R : est.ymet === "mod" ? (soma > 0 ? smod / soma : NaN) : R - pldMedio[a.s];
@@ -4252,6 +4416,7 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
         pr("#" + p + "Base .chip", (b) => b.dataset.v === est.base);
         pr("#" + p + "Medida .chip", (b) => b.dataset.v === est.medida);
         pr("#" + p + "Zoom .chip", (b) => (b.dataset.v === "1") === est.zoom);
+        if (ger && ATIVOS_A) pr("#" + p + "Energia .chip", (b) => b.dataset.v === energiaGer);
         if (!ger) { pr("#" + p + "Cats .chip", (b) => est.cats.has(b.dataset.k)); pr("#" + p + "Ymet .chip", (b) => b.dataset.v === est.ymet); }
         q("BaseGrp").hidden = est.medida === "ind288";
         q("1").value = est.m1; q("2").value = est.m2;
@@ -4276,14 +4441,17 @@ const MENSAL_EMBUTIDO = /*__MENSAL__*/null;
           est.base === "hora" ? f0.format(C.nObs) + " horas" : C.nObs + " meses";
         q("Desc").textContent = "Histórico de " + mesLbl(est.m1) + " a " + mesLbl(est.m2) + " (" + nMeses + (nMeses === 1 ? " mês" : " meses") + ", " + f0.format(C.nOk) + " horas com PLD) · " +
           C.N + (C.N === 1 ? " ativo" : " ativos") + " na fronteira (" + C.cand.length + " disponíveis; corte " + f0.format(est.corte) + " MWmed) · risco: " + nomeMedida + " (" + descObs + "). " +
-          "Dados de " + mesLbl(meses[0]) + " a " + mesLbl(meses[meses.length - 1]) + ".";
+          "Dados de " + mesLbl(meses[0]) + " a " + mesLbl(meses[meses.length - 1]) + "." +
+          (ger && ATIVOS_A ? " Energia " + (alocada() ? "alocada no MRE na hidráulica MRE (demais fontes com a geração)." : "gerada.") : "");
         const avisos = [];
+        if (alocada() && C.t1 < MRE.tB && MRE.tB < C.t2) avisos.push("Atenção: o período mistura dois critérios de valoração da energia alocada no MRE. Até " + lblMre(MRE.tB - DAY) +
+          ", toda a energia alocada vale o PLD do submercado da usina (forma A); a partir de " + lblMre(MRE.tB) + ", a energia fica no submercado onde foi gerada e a parte coberta pela sobra de outros submercados vale o PLD médio dessa sobra (forma B).");
         if (est.medida !== "bruta" && C.descart > 0) avisos.push(C.descart + (C.descart === 1 ? " mês do período ficou" : " meses do período ficaram") + " fora do risco por não ter 6 meses de dados de cada lado para a média móvel centrada (início ou fim da série).");
         if (C.N > 1 && C.N >= C.nObs) avisos.push("Matriz de covariância singular: há " + C.N + " ativos para " + C.nObs + " observações (posto no máximo " + (C.nObs - 1) + "). O desvio mínimo tende a zero e a fronteira perde sentido. Amplie o histórico, troque a medida ou a base, aumente o corte ou desmarque ativos.");
         if (est.medida === "ind" && est.base === "mes" && C.nObs < 12) avisos.push("Faltam meses do calendário no período com tendência definida: os índices sazonais mensais precisam de pelo menos 12 meses com média móvel.");
         if (est.medida === "bruta" && est.base === "mes" && C.nObs < 12) avisos.push("Com menos de 12 meses, o desvio mensal mistura sazonalidade e acaso; prefira 2 anos ou mais.");
         q("Aviso").textContent = avisos.join(" ");
-        q("FrDesc").textContent = "Cada carteira mistura os ativos da fronteira com pesos em % da energia " + (ger ? "gerada" : "consumida") + ". Eficiente = " + txt.bom + " " + nomeY[est.ymet] + " para cada nível de risco." +
+        q("FrDesc").textContent = "Cada carteira mistura os ativos da fronteira com pesos em % da energia " + (ger ? (alocada() ? "gerada (na hidráulica MRE, a energia alocada pelo MRE)" : "gerada") : "consumida") + ". Eficiente = " + txt.bom + " " + nomeY[est.ymet] + " para cada nível de risco." +
           (est.limitar ? " Com limite físico: carteira de " + f0.format(C.tam) + " MWmed (energia dos ativos da fronteira em " + anoRef + ")." : "");
 
         // Tabela do limite físico
