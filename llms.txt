@@ -29,6 +29,7 @@ Idioma do site: português do Brasil. Os estudos não são publicações oficiai
 - [Enel São Paulo](https://fkmenergy.com.br/caducidade-enelsp.html): Caducidade da concessão da ENEL Distribuição São Paulo: rito na ANEEL, votos da Diretoria, defesa da empresa, contrato, DRE e confronto dos números do processo com os dados abertos da ANEEL.
   - 4 de 5 diretores da ANEEL votaram por recomendar a caducidade da concessão da Enel SP; o diretor-geral pediu vista (fonte: caducidade-enelsp.html (ANEEL, Diretoria Colegiada))
   - Enel SP teve 14,0 dias críticos por conjunto em 2025, a 3ª maior marca entre 36 distribuidoras (fonte: caducidade-enelsp.html, Dias Críticos (ANEEL, ocorrências emergenciais; regra do PRODIST))
+- [Cocel](https://fkmenergy.com.br/cocel.html): Painel da Cocel (Companhia Campolarguense de Energia): critério de eficiência na gestão econômico-financeira da REN 948/2021 recalculado com dados públicos e conferido com a ANEEL, contrato, indicadores operacionais, mercado e GD comparados com distribuidoras do mesmo porte.
 
 ## Jogo
 
