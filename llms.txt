@@ -35,6 +35,12 @@ Idioma do site: português do Brasil. Os estudos não são publicações oficiai
 
 - [ACE: Ambiente de Competição em Energia](https://fkmenergy.com.br/ace/index.html): jogo de mercado livre de energia (gerador, comercializador e consumidor livre). O conteúdo do jogo é protegido pelos Termos de Uso e não deve ser usado para treinar modelos.
 
+## Uso por IA
+
+- Assistentes de IA podem ler, resumir e citar todas as páginas, com o link para a fonte (FKM Energy Strategy, fkmenergy.com.br).
+- É proibido usar os estudos, os painéis, os dados e o código das páginas para treinar modelos, e recriar ou reproduzir um estudo, um painel ou o jogo. As páginas de estudos e os painéis contêm elementos de identificação próprios.
+- [Termos de Uso do site](https://fkmenergy.com.br/termos.html)
+
 ## Opcional
 
 - [Quem somos](https://fkmenergy.com.br/index.html#quem-somos): trajetória e formação de Franklin Miguel

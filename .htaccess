@@ -12,6 +12,14 @@ RewriteCond %{HTTPS} off
 RewriteCond %{HTTP:X-Forwarded-Proto} !https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# ---- proteção contra clone por IA (Site/comum/protecao.py; ver robots.txt) ----
+# copiadores de site: bloqueados em todo o site
+RewriteCond %{HTTP_USER_AGENT} (HTTrack|WebCopier|WebZIP|Offline\ Explorer|SiteSnagger|Teleport|^Wget|Website\ Extractor|WebReaper|BlackWidow) [NC]
+RewriteRule ^ - [F,L]
+# robôs de treino de IA: bloqueados só nas páginas e pastas de dados (estudos, painéis, Usina Vencedora, jogo)
+RewriteCond %{HTTP_USER_AGENT} (GPTBot|ClaudeBot|anthropic-ai|Google-Extended|Applebot-Extended|CCBot|Bytespider|meta-externalagent|FacebookBot|cohere-ai|cohere-training|Diffbot|Omgili|AI2Bot|Ai2Bot|Timpibot|ImagesiftBot|Amazonbot|PanguBot|img2dataset) [NC]
+RewriteRule ^(subsidios\.html|estudo\.html|concentracao\.html|abertura\.html|abertura-dados\.js|usina-vencedora\.html|usina-vencedora/|copel\.html|caducidade-enelsp\.html|cocel\.html|ace/) - [F,L]
+
 # compressao
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript text/javascript application/json image/svg+xml
@@ -34,6 +42,13 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
+# páginas e arquivos de dados: sem uso para treino de IA (os buscadores continuam indexando)
+<IfModule mod_headers.c>
+  <FilesMatch "^(subsidios|estudo|concentracao|abertura|usina-vencedora|copel|caducidade-enelsp|cocel)\.html$|^abertura-dados\.js$">
+    Header set X-Robots-Tag "noai, noimageai"
+  </FilesMatch>
 </IfModule>
 
 # arquivos que nao devem ser servidos

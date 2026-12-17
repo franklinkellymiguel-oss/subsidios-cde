@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administração dos acessos aos painéis · FKM Energy Strategy</title><meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="img/favicon.png">
+<script src="acesso-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--navy:#0e1b3c;--gold:#b8842a;--line:#e3e6ec;--muted:#566074;--soft:#f3f4f7;--ok:#1d7a46;--err:#b3261e}
+*{box-sizing:border-box}body{margin:0;font:14.5px/1.45 "IBM Plex Sans","Segoe UI",Roboto,Arial,sans-serif;color:#17212b;background:#fafbfc}
+header{background:var(--navy);color:#fff;padding:14px 22px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--gold)}
+header b{font-size:17px}header span{font-size:13px;opacity:.85}
+main{max-width:1320px;margin:0 auto;padding:18px 18px 60px}
+.abas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.abas button{font:600 14px inherit;padding:8px 14px;border:1px solid var(--line);border-radius:8px 8px 0 0;background:#fff;cursor:pointer}
+.abas button[aria-selected=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.abas .n{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--gold);color:#fff;font-size:12px;text-align:center}
+.caixa{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600;position:sticky;top:0}
+td small{color:var(--muted)}
+button.b{font:600 12.5px inherit;padding:5px 10px;margin:2px 2px 2px 0;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer;white-space:nowrap}
+button.b.ouro{background:var(--gold);border-color:var(--gold);color:#fff}button.b.verm{border-color:var(--err);color:var(--err)}
+input[type=date],input[type=number],input[type=email],input[type=password],input[type=search]{font:14px inherit;padding:5px 7px;border:1px solid #c9ced8;border-radius:6px}
+input[type=number]{width:70px}
+.st{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--soft)}
+.st.liberado{background:#e3f4ea;color:var(--ok)}.st.pendente{background:#fdf1dc;color:#8a5a00}.st.bloqueado,.st.recusado,.st.vencido{background:#fbe5e3;color:var(--err)}
+.mut{color:var(--muted)}.ok{color:var(--ok)}.erro{color:var(--err)}
+#login{max-width:380px;margin:60px auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px}
+#login label{display:block;margin:0 0 12px;font-weight:600}#login input{display:block;width:100%;margin-top:4px}
+.barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px}
+#msg{position:fixed;right:16px;bottom:16px;max-width:460px;padding:10px 14px;border-radius:8px;background:var(--navy);color:#fff;display:none}
+pre{white-space:pre-wrap;font-size:12.5px;background:var(--soft);padding:10px;border-radius:8px;max-height:320px;overflow:auto}
+</style>
+</head><body>
+<header><b>Acessos aos painéis de distribuidora</b><span id="quem"></span></header>
+<main>
+  <div id="login" hidden>
+    <p><b>Entrar como administrador</b></p>
+    <form id="fl"><label>E-mail<input name="email" type="email" required autocomplete="email"></label>
+    <label>Senha<input name="senha" type="password" required autocomplete="current-password"></label>
+    <button class="b ouro">Entrar</button> <span id="fle" class="erro"></span></form>
+  </div>
+  <div id="app" hidden>
+    <div class="abas" role="tablist">
+      <button data-t="pedidos" role="tab">Pedidos<span class="n" id="n-pedidos"></span></button>
+      <button data-t="acessos" role="tab">Acessos</button>
+      <button data-t="vencendo" role="tab">Vencendo<span class="n" id="n-vencendo"></span></button>
+      <button data-t="conhecer" role="tab">Quero conhecer<span class="n" id="n-conhecer"></span></button>
+      <button data-t="mensagens" role="tab">Mensagens e régua</button>
+    </div>
+    <div class="caixa" id="tela"></div>
+  </div>
+</main>
+<div id="msg"></div>
+<script>
+(function () {
+  var cfg = window.FKM_PAINEIS || {};
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var br = function (iso) { return iso ? new Date(iso).toLocaleDateString("pt-BR") : "—"; };
+  var brh = function (iso) { return iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"; };
+  var dias = function (iso) { return Math.ceil((Date.parse(iso) - Date.now()) / 864e5); };
+  var isoDia = function (d) { var x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+  var fimDoDia = function (ymd) { return ymd + "T23:59:59-03:00"; };   // o acesso vale até o fim do dia (horário de Brasília)
+  function aviso(t, erro) { var m = $("#msg"); m.textContent = t; m.style.background = erro ? "var(--err)" : "var(--navy)"; m.style.display = "block"; clearTimeout(aviso.t); aviso.t = setTimeout(function () { m.style.display = "none"; }, erro ? 9000 : 4000); }
+  if (!cfg.url || !cfg.chave) { document.querySelector("main").innerHTML = '<div class="caixa">Preencha <b>acesso-config.js</b> com a URL e a chave publicável do projeto Supabase "fkm-paineis".</div>'; return; }
+  var sb = supabase.createClient(cfg.url, cfg.chave), aba = "pedidos", D = {};
+
+  async function funcao(acao, corpo, extra) {
+    var s = (await sb.auth.getSession()).data.session;
+    var r = await fetch(cfg.url + "/functions/v1/paineis?acao=" + acao + (extra || ""), { method: "POST",
+      headers: { apikey: cfg.chave, "Content-Type": "application/json", Authorization: "Bearer " + s.access_token }, body: JSON.stringify(corpo || {}) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.erro || ("HTTP " + r.status));
+    return j;
+  }
+  async function iniciar() {
+    var s = (await sb.auth.getSession()).data.session;
+    if (!s) { $("#login").hidden = false; $("#app").hidden = true; return; }
+    var p = (await sb.from("perfis").select("nome, admin").eq("id", s.user.id).maybeSingle()).data;
+    if (!p || !p.admin) { $("#login").hidden = false; $("#fle").textContent = "Esta conta não é de administrador."; await sb.auth.signOut(); return; }
+    $("#quem").innerHTML = esc(p.nome) + ' · <a href="#" id="sair" style="color:#f1d18f">sair</a>';
+    $("#sair").onclick = function (e) { e.preventDefault(); sb.auth.signOut().then(function () { location.reload(); }); };
+    $("#login").hidden = true; $("#app").hidden = false;
+    await carregar();
+  }
+  $("#fl").onsubmit = async function (e) {
+    e.preventDefault(); $("#fle").textContent = "";
+    var r = await sb.auth.signInWithPassword({ email: this.email.value.trim(), password: this.senha.value });
+    if (r.error) { $("#fle").textContent = r.error.message; return; }
+    iniciar();
+  };
+  document.querySelectorAll(".abas button").forEach(function (b) { b.onclick = function () { aba = b.dataset.t; desenhar(); }; });
+
+  async function carregar() {
+    var r = await Promise.all([
+      sb.from("acessos").select("id, usuario, distribuidora, status, pedido_em, liberado_em, liberado_ate, interesse_em, obs, perfis(nome, email, empresa, cargo, telefone, ativo, ultimo_acesso), distribuidoras(nome)").order("pedido_em", { ascending: false }),
+      sb.from("pedidos_conhecer").select("*").order("criado_em", { ascending: false }).limit(300),
+      sb.from("mensagens").select("*, perfis(nome, email)").order("criado_em", { ascending: false }).limit(300),
+      sb.from("config").select("envio_automatico").eq("id", 1).maybeSingle()]);
+    r.forEach(function (x) { if (x.error) aviso(x.error.message, true); });
+    D = { acessos: r[0].data || [], conhecer: r[1].data || [], mensagens: r[2].data || [], cfg: r[3].data || {} };
+    desenhar();
+  }
+  function situacao(a) { return a.status === "liberado" && a.liberado_ate && dias(a.liberado_ate) <= 0 ? "vencido" : a.status; }
+  function pessoa(a) { var f = a.perfis || {}; return "<b>" + esc(f.nome) + "</b><br><small>" + esc(f.email) + (f.telefone ? " · " + esc(f.telefone) : "") + "</small>" + (f.ativo === false ? '<br><span class="st bloqueado">conta desativada</span>' : ""); }
+  function empresa(a) { var f = a.perfis || {}; return esc(f.empresa || "—") + (f.cargo ? "<br><small>" + esc(f.cargo) + "</small>" : ""); }
+  function prazo(id, valor) {
+    var padrao = valor || isoDia(Date.now() + 90 * 864e5);
+    return '<input type="date" id="d' + id + '" value="' + padrao + '" min="' + isoDia(Date.now() + 864e5) + '"> ' +
+      [30, 60, 90, 180, 365].map(function (n) { return '<button class="b" data-dias="' + n + '" data-id="' + id + '">' + n + "d</button>"; }).join("");
+  }
+  function desenhar() {
+    document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.t === aba); });
+    var pend = D.acessos.filter(function (a) { return a.status === "pendente"; });
+    var venc = D.acessos.filter(function (a) { return a.status === "liberado" && a.liberado_ate && dias(a.liberado_ate) <= 30 && dias(a.liberado_ate) > -60; });
+    var conh = D.conhecer.filter(function (c) { return c.status === "novo"; });
+    $("#n-pedidos").textContent = pend.length || ""; $("#n-vencendo").textContent = venc.length || ""; $("#n-conhecer").textContent = conh.length || "";
+    var h = "";
+    if (aba === "pedidos") {
+      h = pend.length ? "<table><tr><th>Pessoa</th><th>Empresa</th><th>Painel</th><th>Pedido em</th><th>Liberar até</th><th></th></tr>" + pend.map(function (a) {
+        return "<tr><td>" + pessoa(a) + "</td><td>" + empresa(a) + "</td><td>" + esc(a.distribuidoras && a.distribuidoras.nome) + "</td><td>" + brh(a.pedido_em) + "</td><td>" + prazo(a.id) +
+          '<br><label><input type="checkbox" id="bv' + a.id + '" checked> enviar boas-vindas</label></td><td><button class="b ouro" data-ac="liberar" data-id="' + a.id + '">Liberar</button>' +
+          '<button class="b verm" data-ac="recusar" data-id="' + a.id + '">Recusar</button></td></tr>';
+      }).join("") + "</table>" : '<p class="mut">Nenhum pedido aguardando.</p>';
+    }
+    if (aba === "acessos") {
+      h = '<div class="barra"><input type="search" id="filtro" placeholder="Filtrar por nome, e-mail, empresa ou painel" style="min-width:320px"></div>' +
+        '<table id="tb"><tr><th>Pessoa</th><th>Empresa</th><th>Painel</th><th>Situação</th><th>Período</th><th>Novo prazo</th><th></th></tr>' +
+        D.acessos.filter(function (a) { return a.status !== "pendente"; }).map(function (a) {
+          var s = situacao(a), d = a.liberado_ate ? dias(a.liberado_ate) : null;
+          return '<tr data-busca="' + esc([a.perfis && a.perfis.nome, a.perfis && a.perfis.email, a.perfis && a.perfis.empresa, a.distribuidoras && a.distribuidoras.nome].join(" ").toLowerCase()) + '"><td>' + pessoa(a) + "</td><td>" + empresa(a) + "</td><td>" + esc(a.distribuidoras && a.distribuidoras.nome) +
+            '</td><td><span class="st ' + s + '">' + s + "</span>" + (a.interesse_em ? '<br><small class="ok">quer renovar (' + br(a.interesse_em) + ")</small>" : "") + "</td><td>" +
+            (a.liberado_em ? br(a.liberado_em) + " a " + br(a.liberado_ate) + (s === "liberado" ? "<br><small>faltam " + d + " dias</small>" : "") : "—") +
+            "<br><small>último acesso: " + brh(a.perfis && a.perfis.ultimo_acesso) + "</small></td><td>" + prazo(a.id, a.liberado_ate && d > 0 ? isoDia(a.liberado_ate) : "") + "</td><td>" +
+            (s === "liberado" ? '<button class="b" data-ac="prazo" data-id="' + a.id + '">Alterar prazo</button><button class="b verm" data-ac="bloquear" data-id="' + a.id + '">Bloquear</button>'
+                              : '<button class="b ouro" data-ac="liberar" data-id="' + a.id + '">Liberar</button>') +
+            '<br><button class="b" data-ac="conta" data-u="' + a.usuario + '" data-ativo="' + (a.perfis && a.perfis.ativo !== false) + '">' + (a.perfis && a.perfis.ativo === false ? "Reativar conta" : "Desativar conta") + "</button></td></tr>";
+        }).join("") + "</table>";
+    }
+    if (aba === "vencendo") {
+      h = venc.length ? "<p class=\"mut\">Acessos que terminam em até 30 dias ou terminaram há menos de 60 dias. A régua automática avisa o usuário (30, 10, 7 e 1 dia antes; 10, 7 e 1 para prazos de até 60 dias) e manda um alerta ao contato a cada aviso.</p><table><tr><th>Pessoa</th><th>Empresa</th><th>Painel</th><th>Fim</th><th>Interesse</th><th>Proposta</th></tr>" +
+        venc.sort(function (a, b) { return Date.parse(a.liberado_ate) - Date.parse(b.liberado_ate); }).map(function (a) {
+          var d = dias(a.liberado_ate), f = a.perfis || {}, dn = a.distribuidoras && a.distribuidoras.nome;
+          var mail = "mailto:" + encodeURIComponent(f.email || "") + "?subject=" + encodeURIComponent("Renovação do seu acesso ao painel " + dn) + "&body=" + encodeURIComponent("Olá, " + (f.nome || "").split(" ")[0] + ".\n\nO seu acesso à versão completa do painel " + dn + " vai até " + br(a.liberado_ate) + ". Preparamos uma proposta para você continuar:\n\n");
+          return "<tr><td>" + pessoa(a) + "</td><td>" + empresa(a) + "</td><td>" + esc(dn) + "</td><td>" + br(a.liberado_ate) + "<br><small>" + (d > 0 ? "faltam " + d + " dias" : "terminou há " + (-d) + " dias") + "</small></td><td>" +
+            (a.interesse_em ? '<span class="ok">sim, em ' + br(a.interesse_em) + "</span>" : '<span class="mut">ainda não</span>') + '</td><td><a href="' + mail + '">escrever proposta</a></td></tr>';
+        }).join("") + "</table>" : '<p class="mut">Nenhum acesso vencendo nos próximos 30 dias.</p>';
+    }
+    if (aba === "conhecer") {
+      h = D.conhecer.length ? "<table><tr><th>Recebido</th><th>Distribuidora</th><th>Pessoa</th><th>Empresa</th><th>Mensagem</th><th></th></tr>" + D.conhecer.map(function (c) {
+        return "<tr><td>" + brh(c.criado_em) + "</td><td><b>" + esc(c.distribuidora) + "</b></td><td>" + esc(c.nome) + "<br><small>" + esc(c.email) + (c.telefone ? " · " + esc(c.telefone) : "") + "</small></td><td>" + esc(c.empresa || "—") + (c.cargo ? "<br><small>" + esc(c.cargo) + "</small>" : "") +
+          "</td><td>" + esc(c.mensagem || "") + "</td><td>" + (c.status === "novo" ? '<button class="b" data-ac="atendido" data-id="' + c.id + '">Marcar atendido</button>' : '<span class="mut">atendido</span>') + "</td></tr>";
+      }).join("") + "</table>" : '<p class="mut">Nenhum pedido.</p>';
+    }
+    if (aba === "mensagens") {
+      var auto = !!D.cfg.envio_automatico;
+      h = '<div class="barra"><b>Envio automático da régua:</b> <span class="' + (auto ? "ok" : "erro") + '">' + (auto ? "ligado (os avisos vão aos usuários)" : "desligado (os avisos vão só para o contato, como teste)") + "</span>" +
+        '<button class="b ' + (auto ? "verm" : "ouro") + '" data-ac="auto">' + (auto ? "Desligar" : "Ligar") + "</button>" +
+        '<button class="b" data-ac="simular">Simular a régua de hoje</button><button class="b" data-ac="rodar">Rodar a régua agora</button></div><div id="sim"></div>' +
+        (D.mensagens.length ? "<table><tr><th>Quando</th><th>Tipo</th><th>Pessoa</th><th>Destino</th><th>Situação</th></tr>" + D.mensagens.map(function (m) {
+          return "<tr><td>" + brh(m.criado_em) + "</td><td>" + esc(m.tipo) + (m.referencia ? "<br><small>prazo " + br(m.referencia + "T12:00:00") + "</small>" : "") + "</td><td>" + esc(m.perfis && m.perfis.nome) + "</td><td>" + esc(m.destino) +
+            '</td><td><span class="' + (m.status === "FALHOU" ? "erro" : "ok") + '">' + esc(m.status) + "</span>" + (m.erro ? "<br><small>" + esc(m.erro) + "</small>" : "") + "</td></tr>";
+        }).join("") + "</table>" : '<p class="mut">Nenhuma mensagem enviada ainda.</p>');
+    }
+    $("#tela").innerHTML = h;
+    var fi = $("#filtro"); if (fi) fi.oninput = function () { var q = fi.value.toLowerCase(); document.querySelectorAll("#tb tr[data-busca]").forEach(function (tr) { tr.hidden = q && tr.dataset.busca.indexOf(q) < 0; }); };
+    document.querySelectorAll("[data-dias]").forEach(function (b) { b.onclick = function () { $("#d" + b.dataset.id).value = isoDia(Date.now() + b.dataset.dias * 864e5); }; });
+    document.querySelectorAll("[data-ac]").forEach(function (b) { b.onclick = function () { agir(b.dataset.ac, b).catch(function (e) { aviso(e.message || String(e), true); }); }; });
+  }
+
+  async function agir(ac, b) {
+    var id = Number(b.dataset.id), r;
+    if (ac === "liberar" || ac === "prazo") {
+      var ymd = $("#d" + id).value;
+      if (!ymd || Date.parse(fimDoDia(ymd)) <= Date.now()) throw new Error("Informe uma data final futura.");
+      if (!confirm((ac === "liberar" ? "Liberar o acesso até " : "Alterar o prazo para ") + ymd.split("-").reverse().join("/") + "?")) return;
+      r = await sb.from("acessos").update({ status: "liberado", liberado_ate: fimDoDia(ymd) }).eq("id", id);
+      if (r.error) throw r.error;
+      var bv = $("#bv" + id);
+      if (ac === "liberar" && (!bv || bv.checked)) {
+        try { var j = await funcao("liberacao", { ids: [id] }); aviso(j.enviados ? "Acesso liberado e boas-vindas enviadas." : "Acesso liberado; o e-mail falhou: " + ((j.resultados[0] || {}).erro || "?"), !j.enviados); }
+        catch (e) { aviso("Acesso liberado; o e-mail falhou: " + e.message, true); }
+      } else aviso(ac === "liberar" ? "Acesso liberado." : "Prazo alterado. A régua de avisos recomeça para o novo prazo.");
+    }
+    if (ac === "bloquear" || ac === "recusar") {
+      if (!confirm(ac === "bloquear" ? "Bloquear este acesso agora?" : "Recusar este pedido?")) return;
+      r = await sb.from("acessos").update({ status: ac === "bloquear" ? "bloqueado" : "recusado" }).eq("id", id);
+      if (r.error) throw r.error; aviso(ac === "bloquear" ? "Acesso bloqueado." : "Pedido recusado.");
+    }
+    if (ac === "conta") {
+      var ativo = b.dataset.ativo === "true";
+      if (!confirm(ativo ? "Desativar a conta inteira (todos os painéis)?" : "Reativar a conta?")) return;
+      r = await sb.from("perfis").update({ ativo: !ativo }).eq("id", b.dataset.u);
+      if (r.error) throw r.error; aviso(ativo ? "Conta desativada." : "Conta reativada.");
+    }
+    if (ac === "atendido") { r = await sb.from("pedidos_conhecer").update({ status: "atendido" }).eq("id", id); if (r.error) throw r.error; }
+    if (ac === "auto") {
+      var novo = !D.cfg.envio_automatico;
+      if (!confirm(novo ? "Ligar o envio automático? Os avisos passam a ir para os usuários." : "Desligar o envio automático? Os avisos passam a ir só para o contato.")) return;
+      r = await sb.from("config").update({ envio_automatico: novo }).eq("id", 1); if (r.error) throw r.error;
+    }
+    if (ac === "simular" || ac === "rodar") {
+      if (ac === "rodar" && !confirm("Rodar a régua agora? Os avisos de hoje saem (ou vão ao contato, se o envio automático estiver desligado).")) return;
+      var res = await funcao("rotina", {}, ac === "simular" ? "&simular=1" : "");
+      $("#sim").innerHTML = "<pre>" + esc(JSON.stringify(res, null, 2)) + "</pre>";
+      if (ac === "simular") return;
+    }
+    await carregar();
+  }
+  sb.auth.onAuthStateChange(function (ev) { if (ev === "SIGNED_OUT") { $("#app").hidden = true; $("#login").hidden = false; } });
+  iniciar();
+})();
+</script>
+</body></html>

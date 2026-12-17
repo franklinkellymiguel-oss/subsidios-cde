@@ -1,13 +1,16 @@
 # fkmenergy.com.br
-# O site é aberto a buscadores e a assistentes de IA (Claude, ChatGPT, Gemini, Copilot, Perplexity).
-# Exceção: o jogo ACE (/ace/) não pode ser coletado para treinar modelos (Termos de Uso do jogo, item 4).
+# O site é aberto a buscadores e a assistentes de IA (Claude, ChatGPT, Gemini, Copilot, Perplexity) para busca e respostas.
+# A coleta para TREINO de modelos é permitida só nas páginas institucionais e de serviços. Os estudos, os painéis,
+# a Usina Vencedora e o jogo ACE não podem ser coletados para treino nem recriados (Termos de Uso: /termos.html).
 # Guia do site para IA: https://fkmenergy.com.br/llms.txt
 
 User-agent: *
 Allow: /
 Disallow: /ace/admin.html
+Disallow: /admin-acessos.html
+Disallow: /renovacao.html
 
-# busca e respostas em tempo real dos assistentes: site inteiro, inclusive a página do jogo
+# busca e respostas em tempo real dos assistentes: site inteiro
 User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
 User-agent: Claude-SearchBot
@@ -18,16 +21,45 @@ User-agent: Googlebot
 User-agent: Bingbot
 Allow: /
 Disallow: /ace/admin.html
+Disallow: /admin-acessos.html
+Disallow: /renovacao.html
 
-# coleta para treino de modelos: site aberto, jogo fechado
+# coleta para treino de modelos: institucional e serviços abertos; estudos, painéis e jogo fechados
 User-agent: GPTBot
 User-agent: ClaudeBot
+User-agent: anthropic-ai
 User-agent: Google-Extended
 User-agent: Applebot-Extended
 User-agent: CCBot
 User-agent: Bytespider
 User-agent: meta-externalagent
+User-agent: FacebookBot
+User-agent: cohere-ai
+User-agent: cohere-training-data-crawler
+User-agent: Diffbot
+User-agent: Omgilibot
+User-agent: Omgili
+User-agent: AI2Bot
+User-agent: Ai2Bot-Dolma
+User-agent: Timpibot
+User-agent: ImagesiftBot
+User-agent: Amazonbot
+User-agent: PanguBot
+User-agent: img2dataset
 Allow: /
+Disallow: /subsidios.html
+Disallow: /estudo.html
+Disallow: /concentracao.html
+Disallow: /abertura.html
+Disallow: /abertura-dados.js
+Disallow: /usina-vencedora.html
+Disallow: /usina-vencedora/
+Disallow: /copel.html
+Disallow: /caducidade-enelsp.html
+Disallow: /cocel.html
 Disallow: /ace/
+Disallow: /ace/admin.html
+Disallow: /admin-acessos.html
+Disallow: /renovacao.html
 
 Sitemap: https://fkmenergy.com.br/sitemap.xml
